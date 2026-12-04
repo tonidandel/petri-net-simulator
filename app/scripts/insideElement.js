@@ -73,6 +73,9 @@ function pointsWeigthCalculation(A, B) {
 
     // Calcular a magnitude de AB
     var magnitudeAB = Math.sqrt(AB.x * AB.x + AB.y * AB.y);
+    if (magnitudeAB === 0) {
+        return { x: A.x, y: A.y };
+    }
 
     // Normalizar o vetor AB
     var unitAB = {x: AB.x / magnitudeAB, y: AB.y / magnitudeAB};
@@ -84,4 +87,77 @@ function pointsWeigthCalculation(A, B) {
     };
 
     return point;
+}
+
+function pointToSegmentDistance(x, y, x1, y1, x2, y2) {
+    var A = x - x1;
+    var B = y - y1;
+    var C = x2 - x1;
+    var D = y2 - y1;
+
+    var dot = A * C + B * D;
+    var len_sq = C * C + D * D;
+    var param = -1;
+    if (len_sq != 0) // in case of 0 length line
+        param = dot / len_sq;
+
+    var xx, yy;
+
+    if (param < 0) {
+        xx = x1;
+        yy = y1;
+    }
+    else if (param > 1) {
+        xx = x2;
+        yy = y2;
+    }
+    else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+    }
+
+    var dx = x - xx;
+    var dy = y - yy;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+function insideArcLine(mouseX, mouseY, arc) {
+    if (!arc.startingPositionArc || arc.startingPositionArc.length === 0 || !arc.endPositionArc || arc.endPositionArc.length === 0) {
+        return false;
+    }
+    
+    var points = [];
+    points.push([arc.startingPositionArc[0][0], arc.startingPositionArc[0][1]]);
+    for (var i = 0; i < arc.intermediatePoints.length; i++) {
+        points.push([arc.intermediatePoints[i][0], arc.intermediatePoints[i][1]]);
+    }
+    points.push([arc.endPositionArc[0][0], arc.endPositionArc[0][1]]);
+    
+    // Check distance to all segments
+    for (var j = 0; j < points.length - 1; j++) {
+        var dist = pointToSegmentDistance(mouseX, mouseY, points[j][0], points[j][1], points[j+1][0], points[j+1][1]);
+        if (dist <= 8) { // 8 pixels threshold for clicking
+            return true;
+        }
+    }
+    
+    // Also check if inside triangle or inhibitor circle
+    if (arc.type == "normal" && insideTriangle(arc, mouseX, mouseY)) {
+        return true;
+    } else if (arc.type == "inhibitor") {
+        var nPointsIntermediate = arc.intermediatePoints.length;
+        var circleXY;
+        if (nPointsIntermediate == 0) {
+            circleXY = centerCircle(arc.startingPositionArc[0][0], arc.startingPositionArc[0][1], arc.endPositionArc[0][0], arc.endPositionArc[0][1]);
+        } else {
+            circleXY = centerCircle(arc.intermediatePoints[nPointsIntermediate - 1][0], arc.intermediatePoints[nPointsIntermediate - 1][1], arc.endPositionArc[0][0], arc.endPositionArc[0][1]);
+        }
+        var a = mouseX - circleXY[0];
+        var b = mouseY - circleXY[1];
+        if (Math.pow(a,2) + Math.pow(b,2) <= Math.pow(radiusPointInhArc + 4, 2)) {
+            return true;
+        }
+    }
+    
+    return false;
 }

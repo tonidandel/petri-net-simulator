@@ -36,13 +36,13 @@ function netSimulationEnables() {
                 for (var arc of arrayArcs) {
                     if (arc.id == arcId) {
                         
-                        weightArc = arc.weight
-                        placeStart = arc.startingPositionArc[0][2]
+                        var weightArc = arc.weight
+                        var placeStart = arc.startingPositionArc[0][2]
                         
                         for (var place of arrayPlaces) {
                             if (place.id == placeStart) {
                                if (arc.type == "normal") { 
-                                    if (place.nTokens >= arc.weight) {
+                                    if (arcSatisfied(place, arc)) {
                                             arc.isEnable = true        
                                     }
                                     else {
@@ -50,7 +50,7 @@ function netSimulationEnables() {
                                     }
                                 }
                                 else if (arc.type == "inhibitor") {
-                                    if (place.nTokens < arc.weight) {
+                                    if (arcSatisfied(place, arc)) {
                                         arc.isEnable = true        
                                     }
                                     else {
@@ -67,7 +67,12 @@ function netSimulationEnables() {
             }
         }
 
-        allTrue = arrayIsEnable.every(value => value === true);
+        if (transition.connections.length === 0) {
+            transition.isEnable = false;
+            continue;
+        }
+
+        var allTrue = arrayIsEnable.every(value => value === true);
 
         if (allTrue) {
             transition.isEnable = true
@@ -82,11 +87,20 @@ function netSimulationEnables() {
 function netSimulationMove(mouseX, mouseY) {
 
     for (var transition of arrayTransitions) {
+        // Transições temporadas (tempo > 0) não precisam ser clicadas pelo usuário
+        if (transition.time && transition.time > 0) {
+            continue;
+        }
 
-
-        isInsideTransition = insideTransition(mouseX, mouseY, transition.posX, transition.posY)
+        var isInsideTransition = insideTransition(mouseX, mouseY, transition.posX, transition.posY)
         
         if (isInsideTransition && transition.isEnable) {
+            if (typeof fireImmediateTransition === 'function') {
+                fireImmediateTransition(transition);
+                break;
+            }
+            saveState();
+            dragStarted = false;
 
             for (var connection of transition.connections) {
 
@@ -98,27 +112,17 @@ function netSimulationMove(mouseX, mouseY) {
                     for (var arc of arrayArcs) {
                         if (arc.id == arcId) {
                             
-                            placeEnd = arc.endPositionArc[0][2]
+                            var placeEnd = arc.endPositionArc[0][2]
                             for (var place of arrayPlaces) {
                                 if (place.id == placeEnd && arc.type == "normal") {
-                                    place.nTokens = place.nTokens + arc.weight
+                                    animateTokens(arc); produceTokens(place, arc);
                                 }
                             }
                         }
                     }
                 
                 }
-            
-            
-            
             }
-
-        }
-
-
-        if (isInsideTransition && transition.isEnable) {
-           
-
 
             for (var connection of transition.connections) {
 
@@ -129,20 +133,143 @@ function netSimulationMove(mouseX, mouseY) {
                     for (var arc of arrayArcs) {
                         if (arc.id == arcId) {
                             
-                            placeStart = arc.startingPositionArc[0][2]
+                            var placeStart = arc.startingPositionArc[0][2]
                             
                             for (var place of arrayPlaces) {
                                 if (place.id == placeStart && arc.type == "normal") {
-                                    place.nTokens = place.nTokens - arc.weight
+                                    animateTokens(arc); consumeTokens(place, arc);
                                 }
                             }
                         }   
                     }
                 }
             }
+            
+            break; // Apenas uma transição por clique
         }
 
     }
 
+}
+
+function netSimulationTimedProcess() {
+    if (!simulation) return;
+
+    var now = Date.now();
+
+    // 1. Atualizar transições que já estão em processo de disparo
+    for (var transition of arrayTransitions) {
+        if (transition.time && transition.time > 0 && transition.isFiring) {
+            var elapsed = now - transition.fireStartTime;
+            transition.remainingTime = Math.max(0, (transition.fireDurationMs - elapsed) / 1000);
+
+            if (elapsed >= transition.fireDurationMs) {
+                var producedLog = [];
+                // ETAPA 2: Adicionar os tokens de saída ao final do tempo
+                for (var connection of transition.connections) {
+                    var point = connection.substring(0, connection.indexOf(' '));
+                    if (point == "Start") {
+                        var arcId = `${connection.substring(connection.indexOf(' ') + 1)}`;
+                        for (var arc of arrayArcs) {
+                            if (arc.id == arcId) {
+                                var placeEnd = arc.endPositionArc[0][2];
+                                for (var place of arrayPlaces) {
+                                    if (place.id == placeEnd && arc.type == "normal") {
+                                        animateTokens(arc); produceTokens(place, arc);
+                                        producedLog.push(`${place.name} (+${mapToString(arc.weights)})`);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (typeof addSimulationLog === 'function') {
+                    addSimulationLog({
+                        time: new Date().toLocaleTimeString(),
+                        transition: `${transition.name} (${transition.time}s)`,
+                        consumed: transition.consumedLog || [],
+                        produced: producedLog
+                    });
+                }
+
+                // Resetar o estado de firing
+                transition.isFiring = false;
+                delete transition.fireStartTime;
+                delete transition.fireDurationMs;
+                delete transition.remainingTime;
+                delete transition.consumedLog;
+
+                // Recalcular transições habilitadas após produzir tokens
+                netSimulationEnables();
+            }
+        }
+    }
+
+    // 2. Iniciar contagem para transições temporizadas habilitadas que não estão disparando
+    for (var transition of arrayTransitions) {
+        if (transition.time && transition.time > 0) {
+            netSimulationEnables();
+
+            if (transition.isEnable && !transition.isFiring) {
+                transition.isFiring = true;
+                transition.fireStartTime = now;
+                transition.fireDurationMs = transition.time * 1000;
+                transition.remainingTime = transition.time;
+                transition.consumedLog = [];
+
+                // ETAPA 1: Consumir os tokens de entrada IMEDIATAMENTE
+                for (var connection of transition.connections) {
+                    var point = connection.substring(0, connection.indexOf(' '));
+                    if (point == "Finish") {  
+                        var arcId = `${connection.substring(connection.indexOf(' ') + 1)}`;
+                        for (var arc of arrayArcs) {
+                            if (arc.id == arcId) {
+                                var placeStart = arc.startingPositionArc[0][2];
+                                for (var place of arrayPlaces) {
+                                    if (place.id == placeStart && arc.type == "normal") {
+                                        animateTokens(arc); consumeTokens(place, arc);
+                                        transition.consumedLog.push(`${place.name} (-${mapToString(arc.weights)})`);
+                                    }
+                                }
+                            }   
+                        }
+                    }
+                }
+
+                // Recalcular habilitações imediatamente para evitar disparo duplo em transições conflitantes
+                netSimulationEnables();
+            }
+        }
+    }
+}
+
+function resetFiringStates(restoreTokens = true) {
+    for (var transition of arrayTransitions) {
+        if (transition.isFiring && restoreTokens) {
+            for (var connection of transition.connections) {
+                var point = connection.substring(0, connection.indexOf(' '));
+                if (point == "Finish") {
+                    var arcId = `${connection.substring(connection.indexOf(' ') + 1)}`;
+                    for (var arc of arrayArcs) {
+                        if (arc.id == arcId) {
+                            var placeStart = arc.startingPositionArc[0][2];
+                            for (var place of arrayPlaces) {
+                                if (place.id == placeStart && arc.type == "normal") {
+                                    produceTokens(place, arc);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        transition.isFiring = false;
+        transition.isEnable = false;
+        delete transition.fireStartTime;
+        delete transition.fireDurationMs;
+        delete transition.remainingTime;
+        delete transition.consumedLog;
+    }
 }
 

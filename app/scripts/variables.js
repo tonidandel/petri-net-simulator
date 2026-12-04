@@ -50,3 +50,5 @@ var idTransition = null
 var nameTransition = null
 var idArc = null
 var pointArc = null 
+var selectedElement = null; // { type: 'place' | 'transition' | 'arc', item: object }
+

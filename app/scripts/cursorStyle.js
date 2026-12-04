@@ -12,13 +12,18 @@ function cursorStyle(mouseMoveX, mouseMoveY) {
         isInsideTransition = insideTransition(mouseMoveX,mouseMoveY,transition.posX,transition.posY)
         insideNameElementAux = insideNameElement(transition.name,transition.namePositionX,transition.namePositionY, mouseMoveX, mouseMoveY)   
         isInsideNameElement = insideNameElementAux[0]
-        if (isInsideTransition || isInsideNameElement) {
+        var timeVal = `${transition.time || 0}s`;
+        var timeX = transition.timePos ? transition.timePos.x : (transition.posX + transitionWidth / 2 - 10);
+        var timeY = transition.timePos ? transition.timePos.y : (transition.posY + transitionHeigth + 18);
+        var insideTimeElementAux = insideNameElement(timeVal, timeX, timeY, mouseMoveX, mouseMoveY);
+        var isInsideTimeElement = insideTimeElementAux[0];
+        if (isInsideTransition || isInsideNameElement || isInsideTimeElement) {
             inside = true
         }
     });
     arrayArcs.forEach(arc => {
         isInsideTriangleArc = insideTriangle(arc, mouseMoveX, mouseMoveY)
-        insideWeightElementAux = insideNameElement(arc.weight,arc.weightPos.x,arc.weightPos.y, mouseMoveX, mouseMoveY)   
+        insideWeightElementAux = insideNameElement(arcLabel(arc),arc.weightPos.x,arc.weightPos.y, mouseMoveX, mouseMoveY)   
         isInsideWeightElement = insideWeightElementAux[0]
         if (isInsideTriangleArc || isInsideWeightElement) {
             inside = true

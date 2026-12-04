@@ -1,3 +1,10 @@
+function buttonPointer() {
+    cleanVariables();
+    buttonPress = 0;
+    selectedElement = null;
+    if (typeof showToast === 'function') showToast("Modo Seleção ativado", "info", 1000);
+}
+
 function buttonAddPlace() {
     cleanVariables()
     if (buttonPress != 1) {
@@ -23,8 +30,12 @@ function buttonAddArc() {
     if (buttonPress != 3) {
         buttonPress = 3
         drawArc = true
-    } 
-    arcType = "normal"  
+        arcType = "normal"
+    }
+    else {
+        buttonPress = 0
+        arcType = null
+    }
 }
 
 function buttonAddInhArc() {
@@ -32,14 +43,17 @@ function buttonAddInhArc() {
     if (buttonPress != 4) {
         buttonPress = 4
         drawArc = true
+        arcType = "inhibitor"
     }
-    arcType = "inhibitor"   
+    else {
+        buttonPress = 0
+        arcType = null
+    }
 }
 
 function buttonDeleteElement() {
     cleanVariables()
     if (buttonPress != 5) {
-        //cleanVariables()
         buttonPress = 5      
     }
     else {
@@ -52,13 +66,23 @@ function buttonNetSimulation() {
     if (!simulation) {
         buttonPress = 6
         simulation = true
+        for (var place of arrayPlaces) {
+            if (place.initialTokens === undefined) {
+                place.initialTokens = place.nTokens;
+            }
+        }
+        if (typeof showToast === 'function') showToast("Modo de Simulação ativado", "info", 1500);
     }
 
     else if (simulation) {
         buttonPress = 0
         simulation = false
+        if (typeof stopAutoPlay === 'function') stopAutoPlay();
+        if (typeof resetFiringStates === 'function') resetFiringStates(true);
+        if (typeof showToast === 'function') showToast("Modo de Edição ativado", "info", 1500);
     }
 }
+
 
 
 
