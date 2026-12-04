@@ -8,41 +8,426 @@
 </head>
 <body>
     <div id="app">
-        <h1>Online Petri Net Simulator</h1>
-        <div class="buttons-container">
-            <button id="buttonAddPlace" onclick="buttonAddPlace()">Add Place</button>
-            <button id="buttonAddTransition" onclick="buttonAddTransition()">Add Transition</button>
-            <button id="buttonAddArc" onclick="buttonAddArc()">Add Arc</button>
-            <button id="buttonAddInhibitorArc" onclick="buttonAddInhArc()()">Add Inh Arc</button>
-            <button id="buttonDeleteElement" onclick="buttonDeleteElement()">Delete Element</button>
-            <button id="buttonNetSimulation" onclick="buttonNetSimulation()">Simulation</button>
-            <button id="buttonDeleteNet">Delete Net</button>
-            <button id="buttonSaveNet" onclick="buttonSaveNet()">Save Net</button>
-            <button id="buttonLoadNet" onclick="buttonLoadNet()">Load Net</button>
+        <!-- Header Principal e Barra de Ferramentas Unificada -->
+        <header class="toolbar-header" aria-label="Barra de Ferramentas Principal">
+
+            <!-- ZONA 1: ARQUIVO E MODELOS -->
+            <div class="toolbar-section">
+                <select id="selectExamples" class="toolbar-select" title="Carregar modelo pronto" onchange="if(this.value){loadExampleNet(this.value); this.value='';}">
+                    <option value="">📁 Modelos Prontos...</option>
+                    <optgroup label="📐 Montagens e Estruturas Básicas">
+                        <option value="sequenceBasic">Sequência Linear (Pipeline 3 Estágios)</option>
+                        <option value="forkJoinNet">Paralelismo e Sincronização (Fork / Join)</option>
+                        <option value="conflictChoice">Conflito / Decisão (Escolha Livre)</option>
+                        <option value="inhibitorPriority">Prioridade com Arco Inibidor</option>
+                    </optgroup>
+                    <optgroup label="⚙️ Sistemas Clássicos e Análise">
+                        <option value="producerConsumer">Produtor - Consumidor (Buffer Limitado = 3)</option>
+                        <option value="unboundedProducer">Produtor - Consumidor Ilimitado (Gera ω)</option>
+                        <option value="mutualExclusion">Exclusão Mútua (Semáforo Binário)</option>
+                        <option value="deadlockResource">Impasse de Recursos (Com Deadlock)</option>
+                        <option value="trafficLight">Semáforo Temporizado</option>
+                        <option value="coloredNet">Rede Colorida (Classificação)</option>
+                    </optgroup>
+                </select>
+
+                <div class="btn-group">
+                    <button id="buttonLoadNet" class="btn btn-icon btn-tool" title="Abrir arquivo (.json)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>
+                        </svg>
+                    </button>
+                    <button id="buttonSaveNet" class="btn btn-icon btn-tool" title="Salvar projeto (Ctrl+S)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+                            <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/>
+                            <path d="M7 3v4a1 1 0 0 0 1 1h7"/>
+                        </svg>
+                    </button>
+                    <button id="buttonExportPNG" class="btn btn-icon btn-tool" onclick="exportPNG()" title="Exportar imagem PNG">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                            <circle cx="9" cy="9" r="2"/>
+                            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                        </svg>
+                    </button>
+                    <div class="divider"></div>
+                    <button id="buttonDeleteNet" class="btn btn-icon btn-danger btn-tool" title="Limpar todo o diagrama">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                            <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                            <path d="m14.5 12.5-5 5"/>
+                            <path d="m9.5 12.5 5 5"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ZONA 2: FERRAMENTAS DE MODELAGEM -->
+            <div class="toolbar-section">
+                <div class="btn-group" id="tool-group">
+                    <button id="buttonPointer" class="btn btn-tool active" data-tool="select" onclick="buttonPointer()" title="Selecionar e Mover (V)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>
+                        </svg>
+                        <span>Seleção</span>
+                        <span class="kbd shortcut-hint">V</span>
+                    </button>
+                    <button id="buttonAddPlace" class="btn btn-tool" data-tool="place" onclick="buttonAddPlace()" title="Adicionar Lugar (P)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                        </svg>
+                        <span>Lugar</span>
+                        <span class="kbd shortcut-hint">P</span>
+                    </button>
+                    <button id="buttonAddTransition" class="btn btn-tool" data-tool="transition" onclick="buttonAddTransition()" title="Adicionar Transição (T)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="12" height="20" x="6" y="2" rx="2"/>
+                        </svg>
+                        <span>Transição</span>
+                        <span class="kbd shortcut-hint">T</span>
+                    </button>
+                    <button id="buttonAddArc" class="btn btn-tool" data-tool="arc" onclick="buttonAddArc()" title="Conectar Arco (A)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 7h10v10"/>
+                            <path d="M7 17 17 7"/>
+                        </svg>
+                        <span>Arco</span>
+                        <span class="kbd shortcut-hint">A</span>
+                    </button>
+                    <button id="buttonAddInhibitorArc" class="btn btn-tool" data-tool="inhibitor" onclick="buttonAddInhArc()" title="Arco Inibidor (I)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <line x1="3" x2="9" y1="12" y2="12"/>
+                            <line x1="15" x2="21" y1="12" y2="12"/>
+                        </svg>
+                        <span>Inibidor</span>
+                        <span class="kbd shortcut-hint">I</span>
+                    </button>
+                </div>
+
+                <!-- Ações de Edição (Apenas ícones para economizar espaço) -->
+                <div class="btn-group">
+                    <button id="buttonDeleteElement" class="btn btn-icon btn-danger btn-tool" onclick="buttonDeleteElement()" title="Excluir selecionado (Del)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6h18"/>
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                            <line x1="10" x2="10" y1="11" y2="17"/>
+                            <line x1="14" x2="14" y1="11" y2="17"/>
+                        </svg>
+                    </button>
+                    <button id="buttonUndo" class="btn btn-icon btn-tool btn-icon-only disabled" onclick="undoAction()" title="Desfazer (Ctrl+Z)" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 14 4 9l5-5"/>
+                            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>
+                        </svg>
+                    </button>
+                    <button id="buttonRedo" class="btn btn-icon btn-tool btn-icon-only disabled" onclick="redoAction()" title="Refazer (Ctrl+Y)" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m15 14 5-5-5-5"/>
+                            <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ZONA 3: CONTROLE DE SIMULAÇÃO -->
+            <div class="toolbar-section">
+                <div class="btn-group">
+                    <button id="buttonNetSimulation" class="btn btn-sim btn-tool btn-tool-sim" onclick="buttonNetSimulation()" title="Alternar Modo Simulação (S)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polygon points="10 8 16 12 10 16 10 8"/>
+                        </svg>
+                        <span>Simular</span>
+                        <span class="kbd shortcut-hint">S</span>
+                    </button>
+                    <button id="buttonAutoPlay" class="btn btn-icon btn-tool btn-play" onclick="toggleAutoPlay()" title="Auto Play contínuo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="6 3 20 12 6 21 6 3"/>
+                        </svg>
+                    </button>
+                    <button id="buttonStep" class="btn btn-icon btn-tool" onclick="stepSimulation()" title="Avançar 1 Passo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="6" x2="6" y1="4" y2="20"/>
+                            <polygon points="10 4 20 12 10 20 10 4"/>
+                        </svg>
+                    </button>
+                    <button id="buttonResetTokens" class="btn btn-icon btn-tool" onclick="buttonResetTokens()" title="Resetar Fichas (R)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                        </svg>
+                    </button>
+                    <select id="selectSpeed" class="toolbar-select speed-select" onchange="setSimulationSpeed(this.value)" title="Velocidade da simulação">
+                        <option value="0.5">0.5x</option>
+                        <option value="1.0" selected>1.0x</option>
+                        <option value="2.0">2.0x</option>
+                        <option value="5.0">5.0x</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- ZONA 4: ANÁLISE E VIEWPORT -->
+            <div class="toolbar-section">
+                <div class="btn-group">
+                    <button id="buttonToggleLog" class="btn btn-tool" onclick="toggleLogDrawer()" title="Histórico de disparos">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M12 7v5l4 2"/>
+                        </svg>
+                        <span>Histórico</span>
+                    </button>
+                    <button id="buttonReachabilityTree" class="btn btn-tool" onclick="openReachabilityModal()" title="Gerar Árvore de Estados / Alcançabilidade (G)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="16" y="16" width="6" height="6" rx="1"/>
+                            <rect x="2" y="16" width="6" height="6" rx="1"/>
+                            <rect x="9" y="2" width="6" height="6" rx="1"/>
+                            <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/>
+                            <path d="M12 12V8"/>
+                        </svg>
+                        <span>Árvore</span>
+                        <span class="kbd shortcut-hint">G</span>
+                    </button>
+                </div>
+
+                <div class="btn-group">
+                    <button id="buttonZoomOut" class="btn btn-icon btn-tool btn-icon-only" onclick="zoomOut()" title="Diminuir Zoom (-)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                            <line x1="8" x2="14" y1="11" y2="11"/>
+                        </svg>
+                    </button>
+                    <button id="buttonResetZoom" class="btn zoom-label-btn" onclick="resetZoom()" title="Redefinir Zoom para 100% (0)">
+                        <span id="zoomDisplay" class="zoom-label">100%</span>
+                    </button>
+                    <button id="buttonZoomIn" class="btn btn-icon btn-tool btn-icon-only" onclick="zoomIn()" title="Aumentar Zoom (+)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                            <line x1="11" x2="11" y1="8" y2="14"/>
+                            <line x1="8" x2="14" y1="11" y2="11"/>
+                        </svg>
+                    </button>
+                    <div class="divider"></div>
+                    <button id="buttonCenterView" class="btn btn-icon btn-tool btn-icon-only" onclick="centerView()" title="Centralizar diagrama">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="22" x2="18" y1="12" y2="12"/>
+                            <line x1="6" x2="2" y1="12" y2="12"/>
+                            <line x1="12" x2="12" y1="6" y2="2"/>
+                            <line x1="12" x2="12" y1="22" y2="18"/>
+                        </svg>
+                    </button>
+                    <button id="buttonToggleGrid" class="btn btn-icon btn-tool btn-icon-only active" onclick="toggleGrid()" title="Alternar Grade">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="18" x="3" y="3" rx="2"/>
+                            <path d="M3 9h18"/>
+                            <path d="M3 15h18"/>
+                            <path d="M9 3v18"/>
+                            <path d="M15 3v18"/>
+                        </svg>
+                    </button>
+                    <button id="buttonToggleSnap" class="btn btn-icon btn-tool btn-icon-only" onclick="toggleSnap()" title="Ajuste Automático à Grade (Snap)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/>
+                            <path d="m5 8 4 4"/>
+                            <path d="m12 15 4 4"/>
+                        </svg>
+                    </button>
+                    <div class="divider"></div>
+                    <button id="buttonToggleTheme" class="btn btn-icon btn-tool btn-icon-only" onclick="toggleTheme()" title="Alternar Modo Escuro / Claro">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <span id="modeBadge" class="mode-badge badge-edit" style="display: none;">Modo: Edição</span>
+            </div>
+
+        </header>
+
+        <!-- Painel de Cores -->
+        <div id="colorPanel">
+            <div class="color-panel-header">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 2a7 7 0 0 0 7 7c0 3-2 5-5 5h-1a2 2 0 0 0-2 2v1a2 2 0 0 1-2 2 7 7 0 0 1-7-7c0-5.5 4.5-10 10-10z"/>
+                </svg>
+                <span>Cores de Fichas:</span>
+            </div>
+            <span id="colorList"></span>
+            <div class="color-add-form">
+                <input type="text" id="colorName" placeholder="Nome da cor" size="10">
+                <input type="color" id="colorPicker" value="#ff0000" title="Escolha a cor">
+                <button id="buttonAddColor">+ Adicionar Cor</button>
+            </div>
         </div>
+
+        <!-- Área de Desenho do Canvas com Barra de Status -->
+        <div class="canvas-wrapper">
+            <div id="canvas-container">
+                <canvas id="petri-net-canvas" width="1600" height="650"></canvas>
+            </div>
+            <div class="canvas-status-bar">
+                <div class="status-left">
+                    <span id="coordsDisplay">X: 0, Y: 0</span>
+                    <span id="selectionDisplay">Nenhum elemento selecionado</span>
+                </div>
+                <div class="status-right">
+                    <span>💡 [V] Selecionar | [Del] Excluir | [Espaço + Arrastar] Pan | [Scroll] Zoom | [Duplo Clique] Editar</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel Retrátil de Histórico de Simulação -->
+        <div id="logDrawer" class="log-drawer">
+            <div class="log-header">
+                <h4>Histórico de Disparos da Simulação</h4>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-tool" onclick="clearSimulationLog()">Limpar</button>
+                    <button class="btn-tool" onclick="toggleLogDrawer()">Fechar</button>
+                </div>
+            </div>
+            <div id="logList" class="log-list">
+                <div class="log-empty">Nenhum evento registrado ainda.</div>
+            </div>
+        </div>
+
+        <!-- Inputs ocultos auxiliares -->
         <input type="file" id="fileInput" style="display: none;">
         <input type="text" id="editBox">
-        <div id="canvas-container">
-            <canvas id="petri-net-canvas" width="1600" height="650"></canvas>
+
+        <!-- Modal de Propriedades dos Elementos -->
+        <div id="propertyModal" class="modal-overlay" onclick="if(event.target===this) closePropertyModal()">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3 id="modalTitle">Propriedades</h3>
+                    <button class="btn-close-modal" onclick="closePropertyModal()">&times;</button>
+                </div>
+                <div id="modalBody" class="modal-body">
+                    <!-- Conteúdo gerado dinamicamente por propertyModal.js -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closePropertyModal()">Cancelar</button>
+                    <button type="button" class="btn-primary" onclick="savePropertyModal()">Salvar Alterações</button>
+                </div>
+            </div>
         </div>
+
+        <!-- Modal da Árvore de Cobertura / Alcançabilidade (Karp-Miller) -->
+        <div id="reachabilityModal" class="modal-overlay" onclick="if(event.target===this) closeReachabilityModal()">
+            <div class="modal-card modal-card-xl">
+                <div class="modal-header">
+                    <div>
+                        <h3>Árvore de Cobertura e Alcançabilidade (Karp-Miller)</h3>
+                        <p class="modal-subtitle">Análise formal do espaço de estados, detecção de crescimento ilimitado (ω) e verificação de deadlocks</p>
+                    </div>
+                    <button class="btn-close-modal" onclick="closeReachabilityModal()" title="Fechar (Esc)">&times;</button>
+                </div>
+
+                <!-- Cartões de Diagnóstico Automático da Rede -->
+                <div id="reachabilitySummaryCards"></div>
+
+                <!-- Barra de Controles da Árvore (Mescla TINA + PIPE2 + Snoopy) -->
+                <div class="reach-toolbar">
+                    <div class="reach-toolbar-group">
+                        <button id="btnViewTree" class="btn-tool active" onclick="setReachabilityViewMode('tree')" title="Visualizar Árvore Hierárquica de Cobertura (Karp-Miller)">
+                            🌳 Árvore (Karp-Miller)
+                        </button>
+                        <button id="btnViewGraph" class="btn-tool" onclick="setReachabilityViewMode('graph')" title="Visualizar Grafo Compacto de Estados Únicos com Ciclos">
+                            🔄 Grafo Compacto
+                        </button>
+                        <button id="btnViewTable" class="btn-tool" onclick="setReachabilityViewMode('table')" title="Visualizar Tabela Completa de Marcações e Transições">
+                            📋 Tabela
+                        </button>
+                        <button id="btnViewTina" class="btn-tool" onclick="setReachabilityViewMode('tina')" title="Relatório Textual Completo de Propriedades (Estilo TINA)">
+                            📄 Relatório Formal (TINA)
+                        </button>
+                    </div>
+
+                    <div class="reach-toolbar-group">
+                        <label class="reach-ctrl-label" for="selectReachNotation">Notação:</label>
+                        <select id="selectReachNotation" class="toolbar-select" onchange="setReachabilityNotationMode(this.value)" title="Formato de exibição das marcações nos nós">
+                            <option value="tina" selected>TINA Esparsa (ex: P1 + 2·P2)</option>
+                            <option value="vector">Vetor Clássico (ex: (1, 2, 0))</option>
+                            <option value="both">Ambos (TINA + Vetor)</option>
+                        </select>
+
+                        <label class="reach-ctrl-label" for="selectReachSource">Raiz:</label>
+                        <select id="selectReachSource" class="toolbar-select" onchange="setReachabilitySourceMode(this.value)">
+                            <option value="initial" selected>Inicial (M₀)</option>
+                            <option value="current">Atual do Canvas</option>
+                        </select>
+
+                        <label class="reach-ctrl-label" for="reachabilityMaxNodes">Máx:</label>
+                        <input type="number" id="reachabilityMaxNodes" class="counter-input" value="120" min="15" max="500" step="15" onchange="refreshReachabilityTree(false)" title="Limite de segurança de nós na árvore">
+                    </div>
+
+                    <div class="reach-toolbar-group">
+                        <input type="text" id="reachabilitySearchInput" class="toolbar-search-input" placeholder="🔍 Filtrar (ω, deadlock, P1, T1)..." oninput="setReachabilitySearchQuery(this.value)" onchange="setReachabilitySearchQuery(this.value)">
+                        <button class="btn-tool btn-icon-only" onclick="zoomReachabilityTree(1.2)" title="Aproximar Árvore">+</button>
+                        <button class="btn-tool btn-icon-only" onclick="zoomReachabilityTree(0.8)" title="Afastar Árvore">&minus;</button>
+                        <button class="btn-tool" onclick="resetReachabilityViewport()" title="Ajustar Diagrama à Tela">Ajustar</button>
+                        <button class="btn-tool" onclick="exportReachabilitySVG()" title="Baixar Diagrama da Árvore em formato vetorial SVG">SVG</button>
+                    </div>
+                </div>
+
+                <!-- Área Interativa do Diagrama SVG / Tabela -->
+                <div id="reachabilityViewport" class="reach-viewport"></div>
+
+                <!-- Legenda Rápida -->
+                <div class="reach-legend">
+                    <span class="legend-item"><span class="legend-dot dot-root"></span> Raiz (M₀)</span>
+                    <span class="legend-item"><span class="legend-dot dot-current"></span> Estado Atual no Simulador</span>
+                    <span class="legend-item"><span class="legend-dot dot-omega"></span> Ilimitado (ω)</span>
+                    <span class="legend-item"><span class="legend-dot dot-deadlock"></span> Deadlock (Sem saída)</span>
+                    <span class="legend-item"><span class="legend-dot dot-dup"></span> Nó Duplicado (Ciclo)</span>
+                    <span class="legend-hint">💡 Arraste para mover · Scroll para zoom · Clique em um nó para inspecionar · Duplo clique para aplicar</span>
+                </div>
+
+                <!-- Inspetor do Estado Selecionado -->
+                <div id="reachabilityNodeInspector" class="reach-inspector"></div>
+            </div>
+        </div>
+
+        <!-- Container de Notificações Toast -->
+        <div id="toast-container"></div>
+
+        <!-- Rodapé do Projeto -->
+        <footer id="devInformation">
+            <p>Desenvolvido por <strong>LAMPS</strong> - Lab. de Modelagem e Projeto de Sistemas (UFOP). Responsável: Prof. Danny A. V. Tonidandel - DECAT-UFOP.</p>
+            <a href="https://github.com/douglasmbarbosa/tcc-petri-net-simulator" target="_blank" rel="noopener noreferrer">Repositório no GitHub &rarr;</a>
+        </footer>
     </div>
+
+    <!-- Scripts da Aplicação -->
+    <script src="app/scripts/theme.js"></script>
+    <script src="app/scripts/variables.js"></script>
+    <script src="app/scripts/notifications.js"></script>
+    <script src="app/scripts/canvasView.js"></script>
     <script src="app/scripts/buttons.js"></script>
     <script src="app/scripts/moveElements.js"></script>  
     <script src="app/scripts/insideElement.js"></script>
     <script src="app/scripts/addElements.js"></script>
-    <script src="app/scripts/render.js"></script>
-    <script src="app/scripts/variables.js"></script>
+    <script src="app/scripts/colors.js"></script>
     <script src="app/scripts/styles.js"></script>
     <script src="app/scripts/cursorStyle.js"></script>
     <script src="app/scripts/deleteElements.js"></script>
     <script src="app/scripts/saveLoadNet.js"></script>
     <script src="app/scripts/editElements.js"></script>
+    <script src="app/scripts/propertyModal.js"></script>
+    <script src="app/scripts/animation.js"></script>
+    <script src="app/scripts/simControls.js"></script>
     <script src="app/scripts/simulation.js"></script>
+    <script src="app/scripts/reachability.js"></script>
+    <script src="app/scripts/examples.js"></script>
+    <script src="app/scripts/exportImage.js"></script>
+    <script src="app/scripts/render.js"></script>
     <script src="app/scripts/script.js"></script>
-    <div id="messageToUser"></div>
-    <div id = "devInformation">
-        <a href="https://github.com/douglasmbarbosa/tcc-petri-net-simulator" >link to github project</a>
-        <p>Desenvolvido por LAMPS - Lab. de Modelagem e Projeto de Sistemas. Responsável: Prof. Danny A. V. Tonidandel - DECAT-UFOP.</p>       
-    </div>
 </body>
 </html>
